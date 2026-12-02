@@ -5,17 +5,16 @@ import express, {
 } from "express";
 
 import { Pool } from "pg";
+import config from "./config";
 
 const app: Application = express();
-const port = 5000;
 
 app.use(express.json());
 app.use(express.text());
 app.use(express.urlencoded({ extended: true })); // for using url extended data
 
 const pool = new Pool({
-  connectionString:
-    "postgresql://neondb_owner:npg_EoP4neq8kxhb@ep-little-leaf-biaon140.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=false&channel_binding=require",
+  connectionString: config.connection_string,
 });
 
 // console.log(pool);
@@ -124,6 +123,74 @@ app.get("/api/v1/users/:id", async (req: Request, res: Response) => {
     });
   }
 });
-app.listen(port, () => {
-  console.log(`Express server is running on ${port}`);
+
+//update single
+app.put("/api/v1/users/:id", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { name, password, age, is_Active } = req.body;
+
+    const result = await pool.query(
+      `
+        UPDATE users 
+        SET 
+        name = COALESCE($1,name),
+        password = COALESCE($2,password),
+        age = COALESCE($3,age),
+        is_Active = COALESCE($4,is_Active),
+        updated_at =NOW()
+        WHERE id=$5 RETURNING *
+        `,
+      [name ?? null, password ?? null, age ?? null, is_Active ?? null, id],
+    );
+    console.log(result);
+    res.status(200).json({
+      success: true,
+      message: "User info updated !!",
+      data: result.rows[0], // for single
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      message: error?.message,
+      data: error,
+    });
+  }
+});
+
+//delete single
+app.delete("/api/v1/users/:id", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const result = await pool.query(
+      `
+        DELETE FROM users WHERE id=$1
+        `,
+      [id],
+    );
+    console.log(result);
+    //? important
+    if (result.rowCount === 0) {
+      res.status(404).json({
+        success: false,
+        message: "User not found !!",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "User deleted !!",
+      //   data: result.rows[0], // for single
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      message: error?.message,
+      data: error,
+    });
+  }
+});
+
+app.listen(config.port, () => {
+  console.log(`Express server is running on ${config.port}`);
 });
