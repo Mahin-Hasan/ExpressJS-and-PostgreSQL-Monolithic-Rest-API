@@ -39,10 +39,10 @@ const loginUserIntoDB = async (payload: {
     email: user.rows[0].email,
   };
 
-  const accessToken = jwt.sign(jwtPayload, "sadfsadfasdfadf", {
+  const accessToken = jwt.sign(jwtPayload, "sadfsadfasdfadf", { // this hash should be stored in env
     expiresIn: "1d",
   });
-
+  delete user.rows[0].password;
   return { accessToken, user: user.rows[0] };
 };
 
